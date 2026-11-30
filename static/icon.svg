@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0d1c"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M118 398 A138 138 0 0 1 394 398" stroke="#7d2f22" stroke-width="26"/>
+    <path d="M150 398 A106 106 0 0 1 362 398" stroke="#a4452f" stroke-width="26"/>
+    <path d="M182 398 A74 74 0 0 1 330 398" stroke="#c4553a" stroke-width="26"/>
+  </g>
+  <rect x="214" y="372" width="84" height="26" rx="6" fill="#e8dcc6"/>
+  <text x="256" y="246" text-anchor="middle" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-weight="800" font-size="150" letter-spacing="-6" fill="#e8a565">DTU</text>
+</svg>

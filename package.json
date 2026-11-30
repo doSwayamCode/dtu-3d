@@ -1,0 +1,19 @@
+{
+  "name": "dtu-simulator",
+  "version": "1.0.0",
+  "description": "A walkable, 1:1 stylised Delhi Technological University campus in your browser (unofficial fan project).",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "data": "python3 tools/build_data.py",
+    "serve": "python3 -m http.server 8765 -d dist"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}
