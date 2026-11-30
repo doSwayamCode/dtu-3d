@@ -119,7 +119,8 @@ named_style = {
     'Admin Block': ('sandstone', 4), 'Science Block': ('sand', 4), 'Raj Soin Hall': ('white', 2),
     'CVR Hostel': ('brick', 4), 'JCB Hostel': ('brick', 4), 'VMH Hostel': ('brick', 4), 'VVS Hostel': ('brick', 4),
     'BCH Hostel': ('brick', 4), 'HJB Hostel': ('brick', 4), 'Sister Nivedita Hostel': ('brick', 4),
-    'VLB Hostel': ('white', 12),            # Virangana Lakshmibai: 12-storey hostel opened July 2022
+    'VLB Hostel': ('white', 12),
+    'APJ Hostel': ('white', 10),             # opened July 2022 with VLB; floor count estimated            # Virangana Lakshmibai: 12-storey hostel opened July 2022
     'Academic Block - 4': ('sand', 8), 'Academic Block -3': ('sand', 8),
     'DTU Gymnasium': ('sand', 3), 'Indoor Badminton Court': ('sand', 3),
     'Department of Mechanical Engineering': ('sand', 3), 'Department of Design (DOD)': ('white', 3),
@@ -140,6 +141,9 @@ for e in ways.values():
         continue
     raw_b.append({'g': g, 'name': t.get('name'), 'levels': t.get('building:levels'), 'src': 'osm', 'id': e['id']})
 
+g = poly_of(ways[1117974333])   # 'APJ Hostel' (tourism=hostel area in OSM)
+raw_b.append({'g': g, 'name': 'APJ Hostel', 'levels': None, 'src': 'osm', 'id': 1117974333})
+
 # Overture footprints that OSM ways above do not already cover
 ov_added = 0
 for o in json.load(open(os.path.join(RAW, 'overture.json'))):
@@ -149,7 +153,7 @@ for o in json.load(open(os.path.join(RAW, 'overture.json'))):
         g = make_valid(Polygon([P(lat, lon) for lon, lat in pc[0]]))
         if isinstance(g, MultiPolygon):
             g = max(g.geoms, key=lambda q: q.area)
-        if not isinstance(g, Polygon) or g.area < 25 or not BOUND.buffer(-1).contains(g.centroid):
+        if not isinstance(g, Polygon) or g.area < 9 or not BOUND.buffer(-1).contains(g.centroid):
             continue
         if any(g.intersects(poly_of(ways[w]).buffer(2)) for w in (792076707, 965246600, 1564532230)):
             continue  # OAT stage/seating are modelled separately
@@ -196,6 +200,11 @@ for b in raw_b:
     if lv is None:
         a = g.area
         lv = 1 if a < 120 else 2 if a < 900 else 3
+    if name in ('CVR Hostel', 'JCB Hostel', 'VMH Hostel', 'VVS Hostel', 'BCH Hostel'):
+        court = g.buffer(-11, join_style=2)          # old boys' hostels are brick rings around a courtyard
+        if isinstance(court, Polygon) and court.area > 120:
+            g = Polygon(g.exterior.coords, [court.exterior.coords])
+            b['g'] = g
     h = lv * 3.5 + (0.6 if style != 'shed' else 0)
     if style == 'shed':
         h = 3.2
@@ -440,6 +449,7 @@ hostels = [
     ('hjb', 'Homi Jehangir Bhabha Hostel (HJB)', 'HJB', ['HJB Hostel'], "Boys' hostel on the west side of campus."),
     ('snh', 'Sister Nivedita Hostel (SNH)', 'SNH', ['Sister Nivedita Hostel'], "Girls' hostel on the south-east side of campus."),
     ('vlb', 'Virangana Lakshmibai Hostel (VLB)', 'VLB', ['VLB Hostel'], "Girls' hostel, a 12-storey tower opened in July 2022."),
+    ('apj', 'Dr APJ Abdul Kalam Hostel (APJ)', 'APJ', ['APJ Hostel'], "Boys' hostel by the lake, opened in July 2022."),
 ]
 for hid, nm, short, parts, blurb in hostels:
     g = unary_union([b_(p)['_g'] for p in parts])
@@ -474,11 +484,120 @@ for nm in ('Udupi Cafeteria', 'Dazzledine', 'Bistro 57', "Domino's", 'NIght Cant
         lab(nm.replace('NIght', 'Night'), osm_nodes[nm], 'food' if nm not in ('State Bank of India', 'DCE Post Office') else 'minor')
 for nm, key in (('SPS 13', 'SPS 13'), ('SPS 14', 'SPS 14')):
     g = b_(key)['_g']; lab(nm, (g.centroid.x, g.centroid.y))
+for nm, show in (('Computer Eng', 'Computer Engg'), ('Electrical Eng', 'Electrical Engg'), ('Civil Eng', 'Civil Engg'),
+                 ('Information Technology', 'IT Dept'), ('BioTechnology', 'Biotechnology'), ('Applied Chemical Dept', 'Applied Chemistry'),
+                 ('Applied Physics Dept', 'Applied Physics'), ('Applied Maths Dept', 'Applied Maths'), ('ATM', 'ATM'), ('Parking', 'Parking')):
+    if nm in naksha and BOUND.contains(Point(naksha[nm])):
+        lab(show, naksha[nm])
 for nm in ('SPS 1-4', 'SPS 5-8', 'HPMC Juice', 'Amul', 'Concert Ground', 'Workshop'):
     if nm in naksha and BOUND.contains(Point(naksha[nm])):
         lab(nm, naksha[nm], 'food' if nm in ('HPMC Juice', 'Amul') else 'minor')
 g = b_('DTU Guest House')['_g']; lab('Guest House', (g.centroid.x, g.centroid.y))
 lab('Bawana Road', (GATE['x'] - inward[0] * 22, GATE['z'] - inward[1] * 22), 'road')
+
+
+# ---------------------------------------------------------------- game layer: road graph, challenges, collectibles
+import heapq
+adj = {}
+def nkey(p): return (round(p[0], 1), round(p[1], 1))
+for r in roads:
+    if not r['in']:
+        continue
+    pts = [nkey(p) for p in r['p']]
+    for a, b2 in zip(pts, pts[1:]):
+        if a == b2: continue
+        w = math.hypot(a[0] - b2[0], a[1] - b2[1])
+        adj.setdefault(a, []).append((b2, w)); adj.setdefault(b2, []).append((a, w))
+# keep the largest connected component
+seen, comps = set(), []
+for n0 in adj:
+    if n0 in seen: continue
+    comp, st = [], [n0]; seen.add(n0)
+    while st:
+        u = st.pop(); comp.append(u)
+        for v, _ in adj[u]:
+            if v not in seen: seen.add(v); st.append(v)
+    comps.append(comp)
+main_comp = set(max(comps, key=len))
+print('road graph nodes', len(adj), 'main component', len(main_comp))
+gnodes = list(main_comp)
+def nearest(p): return min(gnodes, key=lambda n: (n[0] - p[0]) ** 2 + (n[1] - p[1]) ** 2)
+def route(a, b2):
+    s0, t0 = nearest(a), nearest(b2)
+    dist, prev, pq = {s0: 0}, {}, [(0, s0)]
+    while pq:
+        d0, u = heapq.heappop(pq)
+        if u == t0: break
+        if d0 > dist[u]: continue
+        for v, w in adj[u]:
+            nd = d0 + w
+            if nd < dist.get(v, 1e18): dist[v] = nd; prev[v] = u; heapq.heappush(pq, (nd, v))
+    path = [t0]
+    while path[-1] != s0: path.append(prev[path[-1]])
+    path.reverse()
+    pts = [tuple(a)] + path + [tuple(b2)]
+    return pts
+def plen(pts): return sum(math.hypot(x2 - x1, z2 - z1) for (x1, z1), (x2, z2) in zip(pts, pts[1:]))
+LMX = {l['id']: l for l in L}
+def tp(i): return (LMX[i]['tp'][0], LMX[i]['tp'][1])
+CH = [
+    ('late', 'Late for class!', "9 AM lecture at SPS 9-12 and you're still at the Main Gate. Move!", ['gate', 'sps']),
+    ('maggi', 'Mic Mac delivery', 'Your roommate at VVS wants Mic Mac food while it is still hot.', ['micmac', 'vvs']),
+    ('book', 'Library due date', 'The book is due today. Get from Academic Block 4 to the Central Library.', ['ab4', 'library']),
+    ('placement', 'Placement day', 'Your interview slot at the T&P Cell starts in minutes. Run from HJB!', ['hjb', 'tnp']),
+    ('shift', 'Hostel shift', 'Carry your luggage from CVR all the way to Aryabhatta. Cycle recommended.', ['cvr', 'abh']),
+    ('darshan', 'Campus darshan', 'Show a fresher around: Gate, Fountain, Admin Block, OAT, Library, Sports Complex.', ['gate', 'fountain', 'admin', 'oat', 'library', 'sports']),
+]
+challenges = []
+for cid, nm, blurb, stops in CH:
+    full, cps = [], []
+    for a, b2 in zip(stops, stops[1:]):
+        seg = route(tp(a), tp(b2))
+        full += seg if not full else seg[1:]
+        cps.append([round(tp(b2)[0], 1), round(tp(b2)[1], 1)])
+    ln = plen(full)
+    challenges.append({'id': cid, 'n': nm, 'd': blurb, 'start': [round(tp(stops[0])[0], 1), round(tp(stops[0])[1], 1)], 'cps': cps,
+                       'route': [[round(x, 1), round(z, 1)] for x, z in LineString(full).simplify(0.8).coords],
+                       'len': round(ln), 'medals': [round(ln / 9.3 + 2), round(ln / 6.3 + 3), round(ln / 3.6 + 6)]})
+# running-track lap
+if track_poly is not None:
+    mid = track_poly.buffer(-3.75).exterior
+    pts = [mid.interpolate(k / 48, normalized=True) for k in range(49)]
+    lap = [[round(q.x, 1), round(q.y, 1)] for q in pts]
+    ln = mid.length
+    challenges.append({'id': 'lap', 'n': 'Track lap', 'd': 'One full lap of the running track at the Sports Complex.', 'start': lap[0],
+                       'cps': [lap[12], lap[24], lap[36], lap[48]], 'route': lap, 'len': round(ln),
+                       'medals': [round(ln / 9.3 + 2), round(ln / 6.3 + 3), round(ln / 3.6 + 6)]})
+for c in challenges:
+    for q in [c['start']] + c['cps']:
+        assert free(Point(q), 0.5) or c['id'] == 'lap', (c['id'], q)
+    print('challenge', c['id'], c['len'], 'm', c['medals'])
+# collectibles: spread along campus roads (farthest-point sampling) + a few special spots
+cand = []
+for ln_ in road_lines:
+    k = 0.0
+    while k < ln_.length:
+        q = ln_.interpolate(k); k += 12
+        if free(q, 1.0): cand.append((round(q.x, 1), round(q.y, 1)))
+picked = [min(cand, key=lambda q: (q[0] - SPAWN['x']) ** 2 + (q[1] - SPAWN['z'] + 40) ** 2)]
+dmin = [math.hypot(q[0] - picked[0][0], q[1] - picked[0][1]) for q in cand]
+while len(picked) < 34:
+    i = max(range(len(cand)), key=lambda j: dmin[j]); picked.append(cand[i])
+    for j, q in enumerate(cand):
+        dmin[j] = min(dmin[j], math.hypot(q[0] - cand[i][0], q[1] - cand[i][1]))
+collect = [[x, 0, z] for x, z in picked]
+stc = oat_stage.centroid
+collect.append([round(stc.x, 1), 0.8, round(stc.y, 1)])
+for lm in L:
+    if 'roof' in lm: collect.append([lm['roof']['x'], lm['roof']['h'], lm['roof']['z'] + 4])
+if track_poly is not None:
+    c0 = track_poly.centroid; collect.append([round(c0.x, 1), 0, round(c0.y, 1)])
+top = max(tiers, key=lambda t: t['h']); tc = Polygon(top['p']).representative_point()
+collect.append([round(tc.x, 1), top['h'], round(tc.y, 1)])
+lk = max([w for w in water_polys if BOUND.intersects(w)], key=lambda w: w.area)
+sp_ = stand_point(lk, dist=3); collect.append([round(sp_.x, 1), 0, round(sp_.y, 1)])
+GAME = {'challenges': challenges, 'collect': collect, 'oatTop': top['h']}
+print('collectibles', len(collect))
 
 # ---------------------------------------------------------------- trees (procedural, avoid everything solid)
 blocked = unary_union([b['_g'].buffer(3.5) for b in buildings if b['in']] +
@@ -530,6 +649,8 @@ def view_clear(t):
             return False
     return True
 trees = [t for t in trees if view_clear(t)]
+keep_clear = [c['start'] for c in challenges] + [q for c in challenges for q in c['cps']] + [[c[0], c[2]] for c in collect]
+trees = [t for t in trees if all(math.hypot(t[0] - q[0], t[1] - q[1]) > 5 for q in keep_clear)]
 print('trees', len(trees))
 
 # ---------------------------------------------------------------- output
@@ -544,6 +665,7 @@ out = {
     'spawn': SPAWN,
     'oat': OAT,
     'fountainR': FOUNTAIN_R,
+    'game': GAME,
     'buildings': buildings,
     'roads': roads,
     'areas': areas,

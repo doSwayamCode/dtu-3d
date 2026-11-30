@@ -92,6 +92,17 @@ white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis}
 #hud-br{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end}
 .abtn{height:58px;min-width:58px;border-radius:18px;font-size:22px}
 .abtn.on{background:var(--acc);color:#1d1209;border-color:transparent}
+#b-act{font-size:15px;font-weight:700;height:48px;align-self:center;background:#4fd1ff;color:#06202c;border-color:transparent}
+#chal{background:rgba(20,90,140,.9);font-variant-numeric:tabular-nums;font-weight:700}
+.lbl.bubble{background:#fff;color:#1b1b25;border-color:transparent;border-radius:14px 14px 14px 4px;font-weight:600;max-width:240px;white-space:normal}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.trow b{display:block;font-size:15px}.trow small{display:block;color:#cfcbe0;font-size:12.5px;line-height:1.4;margin-top:2px}
+.trow.done b{color:#9be3a8}.trow .cr{color:var(--acc);font-weight:700;white-space:nowrap}
+.trow .bar{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}.trow .bar i{display:block;height:100%;background:var(--acc)}
+.trow button{flex:0 0 auto}
+#tasks{display:grid;place-items:center;background:rgba(6,8,18,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#tasks h3{margin:16px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+#hud-br{flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
 #b-roof{font-size:15px;font-weight:700;height:48px;align-self:center;background:var(--acc);color:#1d1209;border-color:transparent}
 #joy{position:absolute;left:0;bottom:0;width:45%;height:55%;touch-action:none}
 #joy-base{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(11,13,28,.25);display:none}
@@ -163,10 +174,13 @@ border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;ga
   <div id="hud-tl">
     <div class="pill" id="where">📍 Main Gate</div>
     <div class="pill" id="progress">🧭 0 explored</div>
+    <div class="pill" id="stat">🥟 0</div>
+    <div class="pill hidden" id="chal"></div>
   </div>
   <div id="hud-tr">
     <canvas id="minimap" width="300" height="300" title="Open map (M)" aria-label="Minimap, click to open the full map"></canvas>
     <div class="tbtns">
+      <button id="b-tasks" title="Tasks and challenges (T)" aria-label="Open tasks and challenges">📋</button>
       <button id="b-map" title="Map (M)" aria-label="Open map">🗺️</button>
       <button id="b-time" title="Time of day (N)" aria-label="Change time of day">☀️</button>
       <button id="b-menu" title="Menu (Esc)" aria-label="Open menu">☰</button>
@@ -174,12 +188,13 @@ border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;ga
   </div>
   <div id="joy" aria-hidden="true"><div id="joy-base"><div id="joy-knob"></div></div><div id="joy-hint">drag to<br>move</div></div>
   <div id="hud-br">
+    <button id="b-act" class="abtn hidden"></button>
     <button id="b-roof" class="abtn hidden">🛗 Roof</button>
     <button id="b-jump" class="abtn" title="Jump (Space)" aria-label="Jump">⤒</button>
     <button id="b-run" class="abtn" title="Run (Shift)" aria-label="Toggle run">🏃</button>
     <button id="b-bike" class="abtn" title="Cycle (B)" aria-label="Toggle bicycle">🚲</button>
   </div>
-  <div id="help">WASD move · Shift run · B cycle · Space jump · drag to look · scroll zoom · M map · N time · H hide</div>
+  <div id="help">WASD move · Shift run · B cycle · Space jump · E action · T tasks · M map · N time · H hide</div>
   <div id="toasts" aria-live="polite"></div>
 </div>
 
@@ -237,10 +252,14 @@ border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;ga
       <div class="set"><span>Graphics</span><div class="seg" id="s-quality"></div></div>
       <div class="set"><span>Time of day</span><div class="seg" id="s-time"></div></div>
       <div class="set"><span>Place labels</span><div class="seg" id="s-labels"></div></div>
-      <div class="set"><span>Progress</span><button id="s-reset">Reset explored places</button></div>
+      <div class="set"><span>Progress</span><button id="s-reset">Reset all progress</button></div>
     </div>
     <p class="fine" style="margin-top:14px">Building footprints, roads, the lake and sports grounds come from OpenStreetMap (© OpenStreetMap contributors, ODbL) and Overture Maps; a few spots (Mic Mac, Mini OAT, Main Gate, Wind Tunnel) come from student-made DTU maps. Heights, colours and trees are stylised. Unofficial fan project, not affiliated with Delhi Technological University.</p>
   </div>
+</div>
+
+<div id="tasks" class="screen hidden">
+  <div class="pcard"><div style="display:flex;justify-content:flex-end;margin-bottom:-34px"><button id="t-close">✕</button></div><div id="tasks-body"></div></div>
 </div>
 
 <div id="fade"></div>

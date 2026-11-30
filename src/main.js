@@ -4,6 +4,7 @@ import { buildWorld, buildSky } from './world.js';
 import { Collider, distToRing, pointInRing } from './collision.js';
 import { Character, OPTIONS, DEFAULT_LOOK } from './character.js';
 import { drawCampus, makeRaster, drawArrow, KIND_COL } from './map.js';
+import { Game } from './game.js';
 
 // ------------------------------------------------------------------ utils
 const $ = (id) => document.getElementById(id);
@@ -197,7 +198,9 @@ window.addEventListener('keydown', (e) => {
     else if (S.mode === 'pause') resume();
     else if (S.mode === 'play') openPause();
     else if (S.mode === 'custom') closeCustom();
+    else if (S.mode === 'tasks') closeTasks();
   }
+  if (S.mode === 'tasks' && e.code === 'KeyT') { closeTasks(); return; }
   if (S.mode === 'map' && e.code === 'KeyM') { closeMap(); return; }
   if (!playing) return;
   if (e.code === 'KeyM') openMap();
@@ -206,7 +209,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') toggleRun();
   if (e.code === 'Space') S.jumpQueued = true;
   if (e.code === 'KeyH') { const h = $('help'); h.style.opacity = h.style.opacity === '0' ? '1' : '0'; }
-  if (e.code === 'KeyE' && !$('b-roof').classList.contains('hidden')) roofAction();
+  if (e.code === 'KeyE') { if (!$('b-roof').classList.contains('hidden')) roofAction(); else actAction(); }
+  if (e.code === 'KeyT') openTasks();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => { keys.clear(); joyEnd(); drags.clear(); pinch = null; });
@@ -291,6 +295,8 @@ $('minimap').addEventListener('click', () => openMap());
 $('b-time').addEventListener('click', () => cycleTime());
 $('b-menu').addEventListener('click', () => openPause());
 $('b-roof').addEventListener('click', () => roofAction());
+$('b-act').addEventListener('click', () => actAction());
+$('b-tasks').addEventListener('click', () => openTasks());
 function cycleTime() { const order = ['day', 'sunset', 'night']; applyTime(order[(order.indexOf(timeKey) + 1) % 3]); }
 // keep HUD buttons from stealing keyboard focus (so Space doesn't re-click them)
 document.querySelectorAll('#hud button').forEach((b) => b.addEventListener('mouseup', () => { b.blur(); canvas.focus({ preventScroll: true }); }));
@@ -390,7 +396,7 @@ function checkPlaces() {
     if (!S.found.has(lm.id) && d <= lm.r) {
       S.found.add(lm.id);
       store.set('found', [...S.found]);
-      updateProgress();
+      updateProgress(); setTimeout(() => game.checkTasks(), 0);
       toast(lm.n, lm.d, `Discovered · ${S.found.size}/${LM.length}`);
       if (S.found.size === LM.length) setTimeout(() => toast('You explored all of DTU! 🎓', 'Every spot on the map is ticked off. Legend.', 'Campus complete'), 1200);
     }
@@ -422,6 +428,7 @@ function placePlayer(x, z, yaw) {
   snapCamera();
 }
 function teleportTo(lm) {
+  game.cancel();
   fadeThen(() => {
     S.roof = null;
     placePlayer(lm.tp[0], lm.tp[1], lm.tp[2]);
@@ -429,6 +436,7 @@ function teleportTo(lm) {
   });
 }
 function roofAction() {
+  game.cancel();
   if (S.roof) {
     const lm = S.roof.lm;
     fadeThen(() => { S.roof = null; placePlayer(lm.tp[0], lm.tp[1], lm.tp[2]); checkPlaces(); });
@@ -444,6 +452,7 @@ function roofAction() {
       snapCamera();
       checkPlaces();
       toast(`Rooftop · ${lm.n}`, 'Eight floors up. Look around, then tap "Back down".');
+      game.onRoof(lm.id);
     });
   }
 }
@@ -484,6 +493,7 @@ function stepPlayer(dt) {
   const dist = speed * dt;
   const n = Math.max(1, Math.ceil(dist / 0.2));
   const r = S.bike ? 0.55 : 0.35;
+  const ox = S.pos.x, oz = S.pos.z;
   for (let i = 0; i < n; i++) {
     const nx = S.pos.x + (S.vel.x * dt) / n, nz = S.pos.z + (S.vel.z * dt) / n;
     let res;
@@ -495,9 +505,10 @@ function stepPlayer(dt) {
     }
     S.pos.x = res[0]; S.pos.z = res[1];
   }
+  game.addMove(Math.hypot(S.pos.x - ox, S.pos.z - oz), mode);
   // vertical
   const ground = S.roof ? S.roof.h : collider.groundAt(S.pos.x, S.pos.z);
-  if (S.jumpQueued && S.grounded) { S.vy = S.bike ? 5 : 6.2; S.grounded = false; }
+  if (S.jumpQueued && S.grounded) { S.vy = S.bike ? 5 : 6.2; S.grounded = false; game.onJump(); }
   S.jumpQueued = false;
   S.vy -= 20 * dt;
   S.pos.y += S.vy * dt;
@@ -579,6 +590,7 @@ function drawMinimap() {
     mg.fillStyle = S.found.has(lm.id) ? KIND_COL[lm.k] : 'rgba(255,255,255,0.9)';
     mg.fill(); mg.lineWidth = 2.5; mg.strokeStyle = 'rgba(20,20,30,0.8)'; mg.stroke();
   }
+  game.drawRoute(mg, (x, z) => [R + (x - S.pos.x) * s, R + (z - S.pos.z) * s], R - 12, R, R);
   // view cone
   const cy = S.camYaw;
   mg.beginPath(); mg.moveTo(R, R);
@@ -635,6 +647,7 @@ function drawBigMap() {
       bg.fillStyle = '#1b1b25'; bg.fillText(t, px + 12, py);
     }
   }
+  game.drawRoute(bg, T);
   const [mx, my] = T(S.pos.x, S.pos.z);
   drawArrow(bg, mx, my, S.heading, 13);
 }
@@ -763,10 +776,9 @@ $('p-resume').onclick = resume;
 $('p-custom').onclick = () => { show($('pause'), false); openCustom('play'); };
 $('p-title').onclick = () => { show($('pause'), false); toTitle(); };
 $('s-reset').onclick = () => {
-  if (!S.found.size) return;
-  S.found.clear(); store.set('found', []); updateProgress();
+  S.found.clear(); store.set('found', []); updateProgress(); game.reset();
   $('s-reset').textContent = 'Progress reset ✓';
-  setTimeout(() => { $('s-reset').textContent = 'Reset explored places'; }, 1800);
+  setTimeout(() => { $('s-reset').textContent = 'Reset all progress'; }, 1800);
 };
 
 // ------------------------------------------------------------------ customizer
@@ -832,7 +844,8 @@ $('c-play').onclick = () => { show($('custom'), false); customViewOffset(false);
 // ------------------------------------------------------------------ flow
 function toTitle() {
   S.mode = 'menu';
-  show($('hud'), false); show($('custom'), false); show($('mapscreen'), false); show($('pause'), false);
+  show($('hud'), false); show($('custom'), false); show($('mapscreen'), false); show($('pause'), false); show($('tasks'), false);
+  game.cancel(true);
   show($('menu'));
   updateLabels();
 }
@@ -874,6 +887,8 @@ function frame(now) {
     if (placeT > 0.2) { placeT = 0; checkPlaces(); }
     if (mmT > 1 / 30) { mmT = 0; drawMinimap(); }
   }
+  game.update(dt, S.mode === 'play');
+  if (S.mode === 'play') updateAct();
   updateLabels();
   renderer.render(scene, camera);
 }
@@ -883,6 +898,41 @@ canvas.addEventListener('webglcontextlost', (e) => {
   $('nogl').innerHTML = '<div><h2>Graphics paused</h2><p class="fine">The browser reset the 3D view. <button onclick="location.reload()">Reload</button></p></div>';
   show($('nogl'));
 });
+
+// ------------------------------------------------------------------ game layer (samosas, challenges, tasks, students)
+const game = new Game({ data, store, scene, camera, collider, S, toast, $, getTime: () => timeKey });
+let actChal = null;
+function updateAct() {
+  const b = $('b-act');
+  if (game.active) { if (b.dataset.k !== 'quit') { b.dataset.k = 'quit'; b.textContent = '✕ Quit challenge'; } show(b, true); return; }
+  const c = game.nearStart(S.pos);
+  actChal = c;
+  if (c) { if (b.dataset.k !== c.id) { b.dataset.k = c.id; b.textContent = `🏁 Start: ${c.n}`; b.title = 'Start challenge (E)'; } show(b, true); }
+  else { b.dataset.k = ''; show(b, false); }
+}
+function actAction() {
+  if (game.active) game.cancel();
+  else if (actChal) game.start(actChal);
+}
+function openTasks() {
+  if (S.mode !== 'play') return;
+  S.mode = 'tasks'; keys.clear(); joyEnd();
+  game.checkTasks();
+  game.renderTasks($('tasks-body'), (c) => {
+    closeTasks();
+    game.cancel(true);
+    fadeThen(() => {
+      S.roof = null;
+      const n = c.route[Math.min(1, c.route.length - 1)];
+      placePlayer(c.start[0], c.start[1], Math.atan2(-(n[0] - c.start[0]), -(n[1] - c.start[1])));
+      S.pos.x = c.start[0]; S.pos.z = c.start[1]; camTarget.copy(S.pos); snapCamera();
+      checkPlaces();
+    });
+  });
+  show($('tasks'));
+}
+function closeTasks() { show($('tasks'), false); S.mode = 'play'; canvas.focus({ preventScroll: true }); }
+$('t-close').onclick = closeTasks;
 
 // ------------------------------------------------------------------ boot
 applyQuality(quality);
@@ -901,4 +951,4 @@ requestAnimationFrame((t) => {
 });
 
 // small debug/test hook (read-only use)
-window.__dtu = { S, data, LM, collider, teleportTo: (id) => teleportTo(LMById[id]), get fps() { return fps; }, get simTime() { return simTime; }, renderer, camera };
+window.__dtu = { game, S, data, LM, collider, teleportTo: (id) => teleportTo(LMById[id]), get fps() { return fps; }, get simTime() { return simTime; }, renderer, camera };

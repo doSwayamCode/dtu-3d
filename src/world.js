@@ -118,7 +118,7 @@ function buildBuildings(data) {
     const wallHex = b.s === 'ctx' ? CTX_WALLS[idx % CTX_WALLS.length] : st.wall;
     const wc = new THREE.Color(wallHex);
     const rc = new THREE.Color(st.roof);
-    const h = b.h;
+    const h = b.h, hw = b.h + (b.s === 'shed' ? 0 : 0.45);   // walls rise past the roof as a parapet
     const rings = [b.p, ...(b.o || [])];
     rings.forEach((ring, ri) => {
       // outer ring is stored clockwise in (x, z-south) => outward normal = (dz, -dx) rotated; compute per edge
@@ -137,10 +137,10 @@ function buildBuildings(data) {
         // outward normal (x,z): for area>0 in x/z space (clockwise when viewed from above with z south) normal = (-dz, dx)
         let nx = -dz / len * sign, nz = dx / len * sign;
         const u2 = u + len / (BAY_W * GRID);
-        const v1 = h / (FLOOR_H * GRID);
+        const v1 = hw / (FLOOR_H * GRID);
         const quad = [
-          [x1, 0, z1, u, 0], [x2, 0, z2, u2, 0], [x2, h, z2, u2, v1],
-          [x1, 0, z1, u, 0], [x2, h, z2, u2, v1], [x1, h, z1, u, v1],
+          [x1, 0, z1, u, 0], [x2, 0, z2, u2, 0], [x2, hw, z2, u2, v1],
+          [x1, 0, z1, u, 0], [x2, hw, z2, u2, v1], [x1, hw, z1, u, v1],
         ];
         // keep front-face winding consistent with the outward normal
         const flip = (nx * -dz + nz * dx) < 0;
@@ -467,7 +467,7 @@ export function buildWorld(data, { quality = 'high' } = {}) {
 
   // buildings
   const { wallGeo, roofGeo } = buildBuildings(data);
-  const wallMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.map, emissive: 0x000000, emissiveMap: tex.glow });
+  const wallMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.map, emissive: 0x000000, emissiveMap: tex.glow, side: THREE.DoubleSide });
   const walls = new THREE.Mesh(wallGeo, wallMat);
   walls.castShadow = walls.receiveShadow = true;
   const roofs = new THREE.Mesh(roofGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));

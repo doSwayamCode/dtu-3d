@@ -17,8 +17,11 @@ After deploying, optionally change `og:image` / `twitter:image` in `index.html` 
 
 - Real campus layout: building footprints, roads, the lake, sports grounds and the campus wall come from OpenStreetMap
   (plus Overture Maps footprints for buildings OSM lacks, e.g. the academic complex south of the OAT). Positions are 1:1 in metres.
-- 36 places to discover (Admin Block, OAT, Mini OAT, Central Library, Auditorium, T&P Cell, Academic Blocks 3 & 4, Raj Soin Hall,
+- 37 places to discover (Admin Block, OAT, Mini OAT, Central Library, Auditorium, T&P Cell, Academic Blocks 3 & 4, Raj Soin Hall,
   SPS, Science Block, Mech Dept, DTU Lake, Sports Complex, Mic Mac, Nescafe, Canteen, all the named hostels…), saved progress.
+- 7 timed challenges with gold/silver/bronze medals (Late for class!, Mic Mac delivery, Track lap, Campus darshan…), with a route line on the minimap.
+- 40 samosas to collect, 18 tasks that earn credits, and ranks from Fresher to DTU Legend.
+- Students walking the campus roads who chat when you walk up to them.
 - Walk, run, cycle, jump; climb the OAT steps; take the lift to the roof of Academic Block 3 or 4.
 - Minimap, full map with "Jump to a place" fast travel, day / sunset / night (lit windows + street lamps).
 - Character customiser (name, skin tone, hair, kurta/hoodie/tee, colours, backpack).
@@ -40,7 +43,7 @@ npm run build               # src/ + static/ -> dist/   (all you need to deploy)
 npm run data                # optional: raw/*.json -> src/campus.json (needs: pip install shapely)
 ```
 Tests (headless Chrome + Playwright): `python3 -m http.server 8765 -d dist` then `python3 tools/test_logic.py`,
-`python3 tools/test_desktop.py`, `python3 tools/test_mobile.py`.
+`python3 tools/test_game.py`, `python3 tools/test_desktop.py`, `python3 tools/test_mobile.py`.
 
 ## Credits & licences
 
